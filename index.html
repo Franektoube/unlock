@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Password Encryptor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #1a1a2e;
+            color: #e0e0e0;
+            font-family: 'Consolas', 'Courier New', monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background-color: #16213e;
+            border: 1px solid #0f3460;
+            border-radius: 12px;
+            padding: 40px;
+            width: 500px;
+            max-width: 95vw;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+        }
+
+        h1 {
+            text-align: center;
+            color: #e94560;
+            margin-bottom: 30px;
+            font-size: 1.5em;
+            letter-spacing: 2px;
+        }
+
+        .field {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #a8a8a8;
+            font-size: 0.95em;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 16px;
+            background-color: #0f3460;
+            border: 1px solid #533483;
+            border-radius: 6px;
+            color: #ffffff;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 1em;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            border-color: #e94560;
+        }
+
+        input::placeholder {
+            color: #555;
+        }
+
+        .error-msg {
+            color: #e94560;
+            font-size: 0.8em;
+            margin-top: 5px;
+            min-height: 1.2em;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background-color: #e94560;
+            border: none;
+            border-radius: 6px;
+            color: #ffffff;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 1.05em;
+            font-weight: bold;
+            cursor: pointer;
+            letter-spacing: 1px;
+            transition: background-color 0.3s, transform 0.1s;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background-color: #c73652;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        .result-box {
+            margin-top: 25px;
+            display: none;
+        }
+
+        .result-label {
+            color: #ffffff;
+            font-weight: bold;
+            margin-bottom: 8px;
+            font-size: 1em;
+        }
+
+        .result-value {
+            background-color: #0a1128;
+            border: 1px solid #533483;
+            border-radius: 6px;
+            padding: 14px 16px;
+            color: #00ff88;
+            font-size: 1.1em;
+            word-break: break-all;
+            cursor: pointer;
+            position: relative;
+            transition: background-color 0.2s;
+        }
+
+        .result-value:hover {
+            background-color: #0f1a3a;
+        }
+
+        .copy-hint {
+            color: #666;
+            font-size: 0.75em;
+            margin-top: 6px;
+            text-align: right;
+        }
+
+        .copied-toast {
+            text-align: center;
+            color: #00ff88;
+            font-size: 0.85em;
+            margin-top: 8px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .copied-toast.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 PASSWORD ENCRYPTOR</h1>
+
+        <div class="field">
+            <label for="password">Enter Password:</label>
+            <input type="password" id="password" placeholder="Your password..." autocomplete="off">
+        </div>
+
+        <div class="field">
+            <label for="code">Enter the Code (8 digits):</label>
+            <input type="text" id="code" placeholder="12345678" maxlength="8" autocomplete="off">
+            <div class="error-msg" id="code-error"></div>
+        </div>
+
+        <button id="encrypt-btn" onclick="run()">ENCRYPT</button>
+
+        <div class="result-box" id="result-box">
+            <div class="result-label">Your Password:</div>
+            <div class="result-value" id="result-value" onclick="copyResult()" title="Click to copy"></div>
+            <div class="copy-hint">Click to copy</div>
+            <div class="copied-toast" id="copied-toast">✓ Copied to clipboard!</div>
+        </div>
+    </div>
+
+    <script>
+        const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+        function encrypt(data, key) {
+            key = String(key);
+            if (key.length !== 8 || !/^\d{8}$/.test(key)) {
+                throw new Error("Number not 8 digits long.");
+            }
+
+            // Encode key as ASCII bytes
+            const keyBytes = [];
+            for (let i = 0; i < key.length; i++) {
+                keyBytes.push(key.charCodeAt(i));
+            }
+
+            // Encode data as UTF-8 bytes
+            const encoder = new TextEncoder();
+            const dataBytes = encoder.encode(data);
+
+            // XOR
+            const xored = new Uint8Array(dataBytes.length);
+            for (let i = 0; i < dataBytes.length; i++) {
+                xored[i] = dataBytes[i] ^ keyBytes[i % 8];
+            }
+
+            // Count leading zeros
+            let zeros = 0;
+            while (zeros < xored.length && xored[zeros] === 0) {
+                zeros++;
+            }
+
+            // Convert remaining bytes to BigInt (big-endian)
+            let num = 0n;
+            if (zeros < xored.length) {
+                for (let i = zeros; i < xored.length; i++) {
+                    num = (num << 8n) | BigInt(xored[i]);
+                }
+            }
+
+            // Base62 encode
+            let out = "";
+            while (num > 0n) {
+                const r = Number(num % 62n);
+                num = num / 62n;
+                out = ALPHABET[r] + out;
+            }
+
+            return "0".repeat(zeros) + out;
+        }
+
+        function run() {
+            const password = document.getElementById("password").value;
+            const code = document.getElementById("code").value;
+            const codeError = document.getElementById("code-error");
+            const resultBox = document.getElementById("result-box");
+            const resultValue = document.getElementById("result-value");
+
+            // Validate
+            if (!password) {
+                resultBox.style.display = "none";
+                return;
+            }
+
+            if (code.length !== 8 || !/^\d{8}$/.test(code)) {
+                codeError.textContent = "Enter a CODE. (must be exactly 8 digits)";
+                resultBox.style.display = "none";
+                return;
+            }
+
+            codeError.textContent = "";
+
+            try {
+                const result = encrypt(password, code);
+                resultValue.textContent = result;
+                resultBox.style.display = "block";
+            } catch (e) {
+                codeError.textContent = e.message;
+                resultBox.style.display = "none";
+            }
+        }
+
+        function copyResult() {
+            const text = document.getElementById("result-value").textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                const toast = document.getElementById("copied-toast");
+                toast.classList.add("show");
+                setTimeout(() => toast.classList.remove("show"), 1500);
+            }).catch(() => {
+                // Fallback
+                const ta = document.createElement("textarea");
+                ta.value = text;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand("copy");
+                document.body.removeChild(ta);
+                const toast = document.getElementById("copied-toast");
+                toast.classList.add("show");
+                setTimeout(() => toast.classList.remove("show"), 1500);
+            });
+        }
+
+        // Allow Enter key to trigger encryption
+        document.getElementById("password").addEventListener("keydown", function(e) {
+            if (e.key === "Enter") run();
+        });
+        document.getElementById("code").addEventListener("keydown", function(e) {
+            if (e.key === "Enter") run();
+        });
+
+        // Only allow digits in code field
+        document.getElementById("code").addEventListener("input", function() {
+            this.value = this.value.replace(/\D/g, "").slice(0, 8);
+        });
+    </script>
+</body>
+</html>
